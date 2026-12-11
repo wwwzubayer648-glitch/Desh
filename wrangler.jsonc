@@ -2,7 +2,7 @@
   "name": "twostrangers",
   "main": "src/worker.js",
   "compatibility_date": "2025-01-01",
-  "assets": { "directory": "./public" },
+  "assets": { "directory": "./src/public" },
   "durable_objects": { "bindings": [{ "name": "LOBBY", "class_name": "Lobby" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Lobby"] }]
 }
