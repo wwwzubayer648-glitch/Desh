@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TwoStrangers</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#fdf6e6">
+<style>
+  :root{--bg:#fdf6e6;--ink:#2b2418;--mute:#8a7d65;--them:#efe3c4;--line:#e3d6b4}
+  @media (prefers-color-scheme:dark){:root{--bg:#1c1a15;--ink:#f4ecd8;--mute:#9b917b;--them:#2c2920;--line:#3a3629}}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{background:var(--bg);color:var(--ink);font:16px/1.4 Georgia,serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+  header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+  h1{font-size:20px;margin:0}
+  button{font:inherit;cursor:pointer;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px}
+  button.ghost{background:transparent;color:var(--ink)}
+  #home{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:16px}
+  #home h2{font-size:32px;margin:0}
+  #home p{color:var(--mute);max-width:320px;margin:0}
+  #chat{display:none;flex:1;min-height:0;flex-direction:column}
+  #log{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+  .m{max-width:78%;padding:9px 13px;border-radius:16px;word-wrap:break-word;white-space:pre-wrap}
+  .me{align-self:flex-end;background:var(--ink);color:var(--bg)}
+  .them{align-self:flex-start;background:var(--them)}
+  .sys{align-self:center;color:var(--mute);font-size:14px;font-style:italic}
+  form{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+  input{flex:1;font:inherit;padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);min-width:0}
+</style>
+</head>
+<body>
+<header><h1>TwoStrangers</h1><button id="next" class="ghost" style="display:none">New stranger</button></header>
+
+<section id="home">
+  <h2>Talk to a stranger.</h2>
+  <p>Anonymous, text-only, no sign-up. Messages are relayed, never stored. You must be 18+.</p>
+  <button id="start">Start chatting</button>
+</section>
+
+<section id="chat">
+  <div id="log"></div>
+  <form id="form">
+    <input id="text" autocomplete="off" maxlength="1000" placeholder="Say something…" disabled>
+    <button>Send</button>
+  </form>
+</section>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ws, matched = false;
+
+function add(text, cls) {
+  const d = document.createElement("div");
+  d.className = "m " + cls;
+  d.textContent = text;
+  $("log").appendChild(d);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function connect() {
+  ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws");
+  ws.onopen = find;
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.type === "waiting") add("Looking for a stranger…", "sys");
+    if (m.type === "matched") {
+      matched = true; $("text").disabled = false; $("text").focus();
+      add("You're connected. Say hi!", "sys");
+    }
+    if (m.type === "msg") add(m.text, "them");
+    if (m.type === "left") {
+      matched = false; $("text").disabled = true;
+      add("Stranger left the chat.", "sys");
+    }
+  };
+  ws.onclose = () => {
+    matched = false; $("text").disabled = true;
+    add("Disconnected.", "sys");
+  };
+}
+
+function find() {
+  $("log").innerHTML = "";
+  matched = false; $("text").disabled = true;
+  ws.send(JSON.stringify({ type: "find" }));
+}
+
+$("start").onclick = () => {
+  $("home").style.display = "none";
+  $("chat").style.display = "flex";
+  $("next").style.display = "";
+  connect();
+};
+
+$("next").onclick = () => {
+  if (ws && ws.readyState === 1) find(); else connect();
+};
+
+$("form").onsubmit = (e) => {
+  e.preventDefault();
+  const t = $("text").value.trim();
+  if (!t || !matched) return;
+  ws.send(JSON.stringify({ type: "msg", text: t }));
+  add(t, "me");
+  $("text").value = "";
+};
+</script>
+</body>
+</html>
